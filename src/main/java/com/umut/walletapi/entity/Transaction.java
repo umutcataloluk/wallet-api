@@ -61,5 +61,7 @@ public class Transaction {
     public Long getToAccountId() { return toAccountId; }
     public BigDecimal getAmount() { return amount; }
     public String getCurrency() { return currency; }
-    public String getStatus() { return status;}
+    public String getStatus() { return status; }
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public Instant getCreatedAt() { return createdAt; }
 }
