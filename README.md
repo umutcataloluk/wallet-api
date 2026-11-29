@@ -90,3 +90,20 @@ Yetersiz bakiye örneği:
 - Kimlik doğrulama (Spring Security + JWT), kullanıcı yalnızca kendi hesabını görsün
 - OpenAPI / Swagger dokümantasyonu
 - Docker Compose ile tek komutla ayağa kaldırma
+
+
+## Tasarım kararları
+
+- **Double-entry ledger:** Her işlem iki defter kaydı üretir (−tutar / +tutar). Hareketlerin toplamı her zaman bakiyeye eşittir.
+- **Atomiklik:** Transferler `@Transactional` içinde çalışır; herhangi bir adım hata verirse tüm işlem geri alınır.
+- **Eşzamanlılık:** Hesaplar `SELECT ... FOR UPDATE` ile kilitlenir. Deadlock'u önlemek için kilitler her zaman küçük id'den büyüğe alınır.
+- **Idempotency:** `POST /deposits` ve `POST /transfers` istekleri `Idempotency-Key` header'ı ister. Aynı anahtarla tekrar gelen istek yeni işlem açmaz, ilk sonucu döner.
+- **Para tipi:** Tutarlar `BigDecimal` / `numeric(19,4)` ile tutulur; kayan nokta (`double`) yuvarlama hataları oluşmaz.
+- **Hata yanıtları:** RFC 9457 `ProblemDetail` formatında; 404 (bulunamadı), 409 (çakışma), 422 (iş kuralı ihlali, örn. yetersiz bakiye).
+
+## Yol haritası
+
+- [ ] JWT ile kimlik doğrulama
+- [ ] Testcontainers ile entegrasyon testleri
+- [ ] Docker Compose ile tek komutla kurulum
+- [ ] Çoklu para birimi ve kur dönüşümü
