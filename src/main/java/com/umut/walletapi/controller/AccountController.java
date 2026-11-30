@@ -6,6 +6,8 @@ import com.umut.walletapi.dto.LedgerEntryResponse;
 import com.umut.walletapi.service.AccountService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -21,17 +23,27 @@ public class AccountController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public AccountResponse create(@Valid @RequestBody CreateAccountRequest request) {
-        return accountService.createAccount(request);
+    public AccountResponse create(@AuthenticationPrincipal Jwt jwt,
+                                  @Valid @RequestBody CreateAccountRequest request) {
+        return accountService.createAccount(userId(jwt), request);
+    }
+
+    @GetMapping
+    public List<AccountResponse> myAccounts(@AuthenticationPrincipal Jwt jwt) {
+        return accountService.getMyAccounts(userId(jwt));
     }
 
     @GetMapping("/{id}")
-    public AccountResponse get(@PathVariable Long id) {
-        return accountService.getAccount(id);
+    public AccountResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return accountService.getAccount(id, userId(jwt));
     }
 
     @GetMapping("/{id}/ledger")
-    public List<LedgerEntryResponse> ledger(@PathVariable Long id) {
-        return accountService.getLedger(id);
+    public List<LedgerEntryResponse> ledger(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return accountService.getLedger(id, userId(jwt));
+    }
+
+    private static Long userId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
     }
 }

@@ -6,6 +6,8 @@ import com.umut.walletapi.dto.TransferRequest;
 import com.umut.walletapi.service.TransferService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -19,15 +21,17 @@ public class TransferController {
 
     @PostMapping("/deposits")
     @ResponseStatus(HttpStatus.CREATED)
-    public TransactionResponse deposit(@RequestHeader("Idempotency-Key") String idempotencyKey,
+    public TransactionResponse deposit(@AuthenticationPrincipal Jwt jwt,
+                                       @RequestHeader("Idempotency-Key") String idempotencyKey,
                                        @Valid @RequestBody DepositRequest request) {
-        return transferService.deposit(request, idempotencyKey);
+        return transferService.deposit(request, idempotencyKey, Long.valueOf(jwt.getSubject()));
     }
 
     @PostMapping("/transfers")
     @ResponseStatus(HttpStatus.CREATED)
-    public TransactionResponse transfer(@RequestHeader("Idempotency-Key") String idempotencyKey,
+    public TransactionResponse transfer(@AuthenticationPrincipal Jwt jwt,
+                                        @RequestHeader("Idempotency-Key") String idempotencyKey,
                                         @Valid @RequestBody TransferRequest request) {
-        return transferService.transfer(request, idempotencyKey);
+        return transferService.transfer(request, idempotencyKey, Long.valueOf(jwt.getSubject()));
     }
 }

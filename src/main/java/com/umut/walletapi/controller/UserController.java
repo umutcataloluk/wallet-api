@@ -1,13 +1,11 @@
 package com.umut.walletapi.controller;
 
-import com.umut.walletapi.dto.CreateUserRequest;
 import com.umut.walletapi.dto.UserResponse;
 import com.umut.walletapi.service.UserService;
-import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class UserController {
@@ -18,13 +16,8 @@ public class UserController {
         this.userService = userService;
     }
 
-    @GetMapping("/users")
-    public List<UserResponse> getUsers() {
-        return userService.getAllUsers();
-    }
-    @PostMapping("/users")
-    @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse createUser(@Valid @RequestBody CreateUserRequest request) {
-        return userService.createUser(request);
+    @GetMapping("/users/me")
+    public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
+        return userService.getMe(Long.valueOf(jwt.getSubject()));
     }
 }

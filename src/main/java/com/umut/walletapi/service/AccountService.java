@@ -4,6 +4,7 @@ import com.umut.walletapi.dto.AccountResponse;
 import com.umut.walletapi.dto.CreateAccountRequest;
 import com.umut.walletapi.dto.LedgerEntryResponse;
 import com.umut.walletapi.entity.Account;
+import com.umut.walletapi.exception.ForbiddenException;
 import com.umut.walletapi.exception.NotFoundException;
 import com.umut.walletapi.repository.AccountRepository;
 import com.umut.walletapi.repository.LedgerEntryRepository;
@@ -19,41 +20,52 @@ public class AccountService {
     private final UserRepository userRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
 
-    public AccountService(AccountRepository accountRepository, UserRepository userRepository,
+    public AccountService(AccountRepository accountRepository,
+                          UserRepository userRepository,
                           LedgerEntryRepository ledgerEntryRepository) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
     }
 
-    public AccountResponse createAccount(CreateAccountRequest request) {
-        if (!userRepository.existsById(request.userId())) {
-            throw new NotFoundException("Kullanıcı bulunamadı: " + request.userId());
+    public AccountResponse createAccount(Long userId, CreateAccountRequest request) {
+        if (!userRepository.existsById(userId)) {
+            throw new NotFoundException("Kullanıcı bulunamadı: " + userId);
         }
         String name = (request.name() == null || request.name().isBlank()) ? "Ana hesap" : request.name();
-        Account saved = accountRepository.save(new Account(request.userId(), request.currency(), name));
-        return toResponse(saved);
-    }
-
-    public AccountResponse getAccount(Long id) {
-        Account account = accountRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Hesap bulunamadı: " + id));
+        Account account = accountRepository.save(new Account(userId, request.currency(), name));
         return toResponse(account);
     }
 
-    @Transactional(readOnly = true)
-    public List<LedgerEntryResponse> getLedger(Long accountId) {
-        // Hesap yoksa boş liste yerine 404 dön: "hareket yok" ile "hesap yok" farklı şeyler
-        if (!accountRepository.existsById(accountId)) {
-            throw new NotFoundException("Hesap bulunamadı: " + accountId);
-        }
-        return ledgerEntryRepository.findByAccountIdOrderByIdDesc(accountId).stream()
-                .map(e -> new LedgerEntryResponse(e.getId(), e.getTransactionId(), e.getAmount(),
-                        e.getBalanceAfter(), e.getCreatedAt()))
+    public List<AccountResponse> getMyAccounts(Long userId) {
+        return accountRepository.findByUserIdOrderByIdAsc(userId).stream()
+                .map(AccountService::toResponse)
                 .toList();
     }
 
-    static AccountResponse toResponse(Account a) {
+    public AccountResponse getAccount(Long accountId, Long userId) {
+        return toResponse(findOwnedAccount(accountId, userId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<LedgerEntryResponse> getLedger(Long accountId, Long userId) {
+        findOwnedAccount(accountId, userId);
+        return ledgerEntryRepository.findByAccountIdOrderByIdDesc(accountId).stream()
+                .map(e -> new LedgerEntryResponse(e.getId(), e.getTransactionId(),
+                        e.getAmount(), e.getBalanceAfter(), e.getCreatedAt()))
+                .toList();
+    }
+
+    private Account findOwnedAccount(Long accountId, Long userId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new NotFoundException("Hesap bulunamadı: " + accountId));
+        if (!account.getUserId().equals(userId)) {
+            throw new ForbiddenException("Bu hesap size ait değil.");
+        }
+        return account;
+    }
+
+    public static AccountResponse toResponse(Account a) {
         return new AccountResponse(a.getId(), a.getUserId(), a.getCurrency(), a.getBalance(),
                 a.getStatus(), a.getName(), a.getCreatedAt());
     }

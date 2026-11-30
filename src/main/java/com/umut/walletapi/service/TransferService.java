@@ -7,10 +7,13 @@ import com.umut.walletapi.entity.Account;
 import com.umut.walletapi.entity.LedgerEntry;
 import com.umut.walletapi.entity.Transaction;
 import com.umut.walletapi.exception.BusinessRuleException;
+import com.umut.walletapi.exception.ForbiddenException;
 import com.umut.walletapi.exception.NotFoundException;
 import com.umut.walletapi.repository.AccountRepository;
 import com.umut.walletapi.repository.LedgerEntryRepository;
 import com.umut.walletapi.repository.TransactionRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -22,39 +25,44 @@ public class TransferService {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
+    private final EntityManager entityManager;
 
     public TransferService(AccountRepository accountRepository,
                            TransactionRepository transactionRepository,
-                           LedgerEntryRepository ledgerEntryRepository) {
+                           LedgerEntryRepository ledgerEntryRepository,
+                           EntityManager entityManager) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional
-    public TransactionResponse deposit(DepositRequest request, String idempotencyKey) {
+    public TransactionResponse deposit(DepositRequest request, String idempotencyKey, Long userId) {
         validateKey(idempotencyKey);
         Optional<Transaction> existing = transactionRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
+            requireOwner(existing.get().getToAccountId(), userId);
             return toResponse(existing.get());
         }
-        Account target = accountRepository.findById(request.accountId())
-                .orElseThrow(() -> new NotFoundException("Hesap bulunamadı: " + request.accountId()));
+        Account target = requireOwner(request.accountId(), userId);
         Account vault = accountRepository.findFirstByStatusAndCurrency("SYSTEM", target.getCurrency())
                 .orElseThrow(() -> new BusinessRuleException("Bu para birimi için kasa yok: " + target.getCurrency()));
         return move("DEPOSIT", vault.getId(), target.getId(), request.amount(), idempotencyKey);
     }
 
     @Transactional
-    public TransactionResponse transfer(TransferRequest request, String idempotencyKey) {
+    public TransactionResponse transfer(TransferRequest request, String idempotencyKey, Long userId) {
         validateKey(idempotencyKey);
         Optional<Transaction> existing = transactionRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
+            requireOwner(existing.get().getFromAccountId(), userId);
             return toResponse(existing.get());
         }
         if (request.fromAccountId().equals(request.toAccountId())) {
             throw new BusinessRuleException("Bir hesaptan aynı hesaba transfer yapılamaz.");
         }
+        requireOwner(request.fromAccountId(), userId);
         return move("TRANSFER", request.fromAccountId(), request.toAccountId(), request.amount(), idempotencyKey);
     }
 
@@ -85,9 +93,20 @@ public class TransferService {
         return toResponse(tx);
     }
 
+    private Account requireOwner(Long accountId, Long userId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new NotFoundException("Hesap bulunamadı: " + accountId));
+        if (!account.getUserId().equals(userId)) {
+            throw new ForbiddenException("Bu hesap size ait değil.");
+        }
+        return account;
+    }
+
     private Account lock(Long id) {
-        return accountRepository.findByIdForUpdate(id)
+        Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Hesap bulunamadı: " + id));
+        entityManager.refresh(account, LockModeType.PESSIMISTIC_WRITE);
+        return account;
     }
 
     private boolean isBlocked(Account account) {
