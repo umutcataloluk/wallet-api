@@ -3,6 +3,8 @@
 Dijital cüzdan için REST API. Kullanıcılar kayıt olup giriş yapabilir, kendi hesaplarını açabilir, para yatırabilir ve hesaplar arasında transfer yapabilir.
 Asıl odak noktası **para hareketlerinin doğruluğu ve güvenliği**. Eşzamanlı isteklerde bakiye bozulmaz, aynı istek tekrar gönderildiğinde para iki kez hareket etmez, her hareket değiştirilemez bir defter kaydı bırakır ve kimse başkasının hesabına erişemez.
 
+![CI](https://github.com/umutcataloluk/wallet-api/actions/workflows/ci.yml/badge.svg)
+
 ## Teknolojiler
 
 - **Java 25**, **Spring Boot 4.2** (Web MVC, Data JPA, Validation)
