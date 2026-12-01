@@ -9,6 +9,7 @@ Asıl odak noktası **para hareketlerinin doğruluğu ve güvenliği**. Eşzaman
 - **Spring Security**: JWT (HS256) ile kimlik doğrulama, BCrypt ile şifre hash'leme
 - **PostgreSQL**: tüm veri ve bütünlük kısıtları
 - **Flyway**: şema yönetimi (Hibernate yalnızca `validate` modunda, tablolara dokunmaz)
+- **Testcontainers + JUnit**: gerçek PostgreSQL üzerinde entegrasyon ve eşzamanlılık testleri
 
 ## Öne çıkan tasarım kararları
 
@@ -63,6 +64,20 @@ export JWT_SECRET=$(openssl rand -base64 48)  # token imza anahtarı (en az 32 k
 
 Gizli değerler koda veya Git'e yazılmaz; ortam değişkeninden okunur. Flyway ilk açılışta tabloları ve TRY kasa hesabını oluşturur.
 
+### Testler
+
+Docker çalışırken:
+
+```bash
+./mvnw test
+```
+
+Testcontainers her çalıştırmada geçici bir PostgreSQL başlatır; gerçek veritabanına dokunulmaz. Kapsanan senaryolar:
+
+- **Kimlik doğrulama:** token olmadan veya yanlış şifreyle istek → `401`
+- **Hesap sahipliği:** başkasının hesabını görme veya oradan para çekme → `403`
+- **Eşzamanlılık:** aynı anda gelen 50 transferde bakiye kuruşu kuruşuna doğru kalır; 100 TL'lik hesaptan aynı anda 30 × 10 TL denendiğinde tam 10 tanesi geçer, bakiye asla eksiye düşmez
+
 ## Örnek akış
 
 ```bash
@@ -108,7 +123,7 @@ Başkasının hesabı:
 ## Yol haritası
 
 - [x] Kimlik doğrulama (Spring Security + JWT) ve hesap sahipliği kontrolü
-- [ ] Testcontainers ile entegrasyon testleri (eşzamanlı transfer testi dahil)
+- [x] Testcontainers ile entegrasyon testleri (eşzamanlı transfer testi dahil)
 - [ ] Ekstre için sayfalama (`Pageable`)
 - [ ] OpenAPI / Swagger dokümantasyonu
 - [ ] Docker Compose ile tek komutla ayağa kaldırma
